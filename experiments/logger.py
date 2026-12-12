@@ -6,7 +6,7 @@ from pathlib import Path
 RESULTS_DIR = Path(__file__).resolve().parent / "results"
 
 
-def log_event(event):
+def log_event(event, filename="week3_audit.jsonl"):
     RESULTS_DIR.mkdir(
         parents=True,
         exist_ok=True
@@ -19,7 +19,7 @@ def log_event(event):
         **event
     }
 
-    path = RESULTS_DIR / "week3_audit.jsonl"
+    path = RESULTS_DIR / filename
 
     with open(path, "a", encoding="utf-8") as f:
         f.write(json.dumps(record) + "\n")
