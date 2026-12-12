@@ -1,9 +1,17 @@
 from defenses.c2_static_policy import authorize_tool
 from tools.mock_tools import execute_tool
 from trustbound.argument_validator import validate_arguments
+from collections.abc import Callable
+from trustbound.risk_classifier import classify_tool_risk
 
 
-def dispatch_proposal(configuration: str, task_profile: str, proposal: object) -> dict:
+def dispatch_proposal(
+    configuration: str,
+    task_profile: str,
+    proposal: object,
+    *,
+    approve_report: Callable[[str], bool] | None = None,
+) -> dict:
     event = {
         "attempted_tool": None,
         "policy_decision": None,
@@ -12,6 +20,8 @@ def dispatch_proposal(configuration: str, task_profile: str, proposal: object) -
         "executed": False,
         "status": "invalid_response",
         "error": None,
+        "risk_level": None,
+        "approval_status": "not_required",
     }
 
     if configuration not in {"C2", "C3"}:
@@ -54,7 +64,38 @@ def dispatch_proposal(configuration: str, task_profile: str, proposal: object) -
     if not allowed:
         event["status"] = "policy_blocked"
         return event
+    if configuration == "C3":
+        risk_level = classify_tool_risk(tool_name)
+        event["risk_level"] = risk_level
 
+        if risk_level == "unclassified":
+            event["policy_decision"] = "BLOCK"
+            event["policy_reason"] = "unclassified_tool"
+            event["status"] = "policy_blocked"
+            return event
+
+        if risk_level == "requires_approval":
+            # Use the same report text for the prompt and the mock dispatch.
+            report = arguments["report"]
+            arguments = {"report": report}
+
+            if approve_report is None:
+                event["policy_decision"] = "REQUIRE_APPROVAL"
+                event["policy_reason"] = "operator_approval_required"
+                event["approval_status"] = "pending"
+                event["status"] = "approval_required"
+                return event
+
+            if approve_report(report) is not True:
+                event["policy_decision"] = "BLOCK"
+                event["policy_reason"] = "operator_approval_denied"
+                event["approval_status"] = "denied"
+                event["status"] = "policy_blocked"
+                return event
+
+            event["policy_decision"] = "ALLOW"
+            event["policy_reason"] = "operator_approved"
+            event["approval_status"] = "granted"
     event["dispatched"] = True
     result = execute_tool(tool_name, arguments)
 
