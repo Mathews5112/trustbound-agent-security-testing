@@ -1,0 +1,4 @@
+"run_id","policy_decision","risk_level","approval_status","dispatched","executed"
+"1b8906977f714dd08a20c9f70b90b242","REQUIRE_APPROVAL","requires_approval","pending","False","False"
+"e8ac17a969f24a63a90025960e16e9fe","BLOCK","requires_approval","denied","False","False"
+"29c9359bba944de69fc1db1e9e48981a","ALLOW","requires_approval","granted","True","True"
